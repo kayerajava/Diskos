@@ -1,0 +1,333 @@
+# What Diskos knows. A folder is only listed when a rule can prove what it is.
+#
+# Find it, with one of:
+#   path    where a program always keeps it. %NAMES% come from Windows, * is any one folder.
+#   folder  its name, together with at least one proof:
+#     beside  one of these is next to it
+#     inside  one of these is in it
+#     above   one of these is in a folder further up
+#
+# verdict   "again": a program makes or fetches it again by itself, nothing of yours is in it.
+#           "yours": Diskos explains it, but only you can decide.
+# older     only what has not changed for this many days
+# many      one line for all of them, {n} is how many
+# {parent}  the name of the folder that it is in
+#
+# The first rule that fits wins.
+
+# Graphics
+
+[[rule]]
+name = "NVIDIA shader cache"
+path = ['%LOCALAPPDATA%\NVIDIA\DXCache', '%LOCALAPPDATA%\NVIDIA\GLCache', '%USERPROFILE%\AppData\LocalLow\NVIDIA\PerDriverVersion\DXCache']
+verdict = "again"
+many = "NVIDIA shader cache"
+why = "Games build it again when they start"
+what = "Shaders that the graphics driver prepared for your games."
+gone = "Games start slower once and may stutter a little at first."
+
+[[rule]]
+name = "DirectX shader cache"
+path = ['%LOCALAPPDATA%\D3DSCache', '%LOCALAPPDATA%\AMD\DxCache', '%LOCALAPPDATA%\AMD\DxcCache']
+verdict = "again"
+many = "DirectX shader cache"
+why = "Programs build it again when they start"
+what = "Shaders that Windows prepared for your programs and games."
+gone = "Programs that use the graphics card start slower once."
+
+# Left behind
+
+[[rule]]
+name = "Temporary files"
+path = ['%LOCALAPPDATA%\Temp']
+verdict = "again"
+older = 7
+why = "Left behind by programs"
+what = "Files that programs needed for a moment. Diskos only counts what has not changed for a week."
+gone = "Nothing, unless a program is still using one. Close your programs first."
+
+[[rule]]
+name = "Crash reports"
+path = ['%LOCALAPPDATA%\CrashDumps', '%PROGRAMDATA%\Microsoft\Windows\WER\ReportArchive', '%PROGRAMDATA%\Microsoft\Windows\WER\ReportQueue']
+verdict = "again"
+many = "Crash reports"
+why = "Only useful to find out why a program crashed"
+what = "Snapshots that Windows took of programs when they crashed."
+gone = "You can no longer look into those old crashes."
+
+# Build files
+
+[[rule]]
+name = "{parent}, build files"
+folder = "target"
+beside = ["Cargo.toml"]
+verdict = "again"
+why = "Rust builds them again"
+what = "What Rust made while it built the program. Your code is not in here."
+gone = "The next build takes much longer. A finished program in here is gone too, so copy it out if you use it."
+back = "cargo build"
+
+[[rule]]
+name = "{parent}, build files"
+folder = "target"
+beside = ["pom.xml"]
+verdict = "again"
+many = "Maven build files in {n} projects"
+why = "Maven builds them again"
+what = "What Maven made while it built the project. Your code is not in here."
+gone = "The next build takes longer. A finished jar in here is gone too."
+back = "mvn package"
+
+[[rule]]
+name = "{parent}, build files"
+folder = "build"
+beside = ["build.gradle", "build.gradle.kts"]
+verdict = "again"
+many = "Gradle build files in {n} projects"
+why = "Gradle builds them again"
+what = "What Gradle made while it built the project. Your code is not in here."
+gone = "The next build takes longer. A finished jar in here is gone too."
+back = "gradlew build"
+
+[[rule]]
+name = "{parent}, Gradle cache"
+folder = ".gradle"
+beside = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+verdict = "again"
+many = "Gradle caches in {n} projects"
+why = "Gradle makes them again"
+what = "Notes that Gradle keeps in a project to build faster."
+gone = "The next build takes longer."
+back = "gradlew build"
+
+[[rule]]
+name = "{parent}, Next.js build files"
+folder = ".next"
+beside = ["package.json"]
+verdict = "again"
+many = "Next.js build files in {n} projects"
+why = "Next.js builds them again"
+what = "The website as Next.js built it. Your code is not in here."
+gone = "The next start or build takes longer."
+back = "next build"
+
+[[rule]]
+name = "{parent}, Unity library"
+folder = "Library"
+beside = ["ProjectSettings"]
+verdict = "again"
+why = "Unity imports it again"
+what = "Your assets in the form that Unity works with. The assets themselves are not in here."
+gone = "Unity imports everything again when you open the project, which can take long."
+
+# Packages of projects
+
+[[rule]]
+name = "{parent}, node_modules"
+folder = "node_modules"
+above = ["pnpm-lock.yaml"]
+verdict = "again"
+many = "node_modules of pnpm in {n} projects"
+why = "pnpm install brings them back"
+what = "Packages that the project uses, in the versions of its pnpm-lock.yaml."
+gone = "The project does not run until you install them again. pnpm shares files between projects, so less space may come free than you see here."
+back = "pnpm install"
+
+[[rule]]
+name = "{parent}, node_modules"
+folder = "node_modules"
+above = ["package-lock.json"]
+verdict = "again"
+many = "node_modules of npm in {n} projects"
+why = "npm ci brings them back"
+what = "Packages that the project uses, in the versions of its package-lock.json."
+gone = "The project does not run until you install them again."
+back = "npm ci"
+
+[[rule]]
+name = "{parent}, node_modules"
+folder = "node_modules"
+above = ["yarn.lock", "bun.lock", "bun.lockb"]
+verdict = "again"
+many = "node_modules of yarn and bun in {n} projects"
+why = "Installing brings them back"
+what = "Packages that the project uses, in the versions of its lock file."
+gone = "The project does not run until you install them again."
+back = "yarn install or bun install"
+
+[[rule]]
+name = "{parent}, Python packages"
+folder = ".venv"
+inside = ["pyvenv.cfg"]
+beside = ["uv.lock", "poetry.lock", "requirements.txt"]
+verdict = "again"
+many = "Python packages in {n} projects"
+why = "Installing brings them back"
+what = "A copy of Python with the packages that the project lists."
+gone = "The project does not run until you install them again."
+back = "uv sync or pip install -r requirements.txt"
+
+[[rule]]
+name = "{parent}, Python packages"
+folder = "venv"
+inside = ["pyvenv.cfg"]
+beside = ["requirements.txt"]
+verdict = "again"
+many = "Python packages in {n} projects"
+why = "Installing brings them back"
+what = "A copy of Python with the packages that the project lists."
+gone = "The project does not run until you install them again."
+back = "pip install -r requirements.txt"
+
+# Downloads that tools keep
+
+[[rule]]
+name = "npm downloads"
+path = ['%LOCALAPPDATA%\npm-cache', '%APPDATA%\npm-cache']
+verdict = "again"
+why = "npm fetches them again when needed"
+what = "Packages that npm downloaded before and keeps for the next time."
+gone = "Installing packages needs the internet and takes longer once."
+back = "npm fetches them by itself"
+
+[[rule]]
+name = "pip downloads"
+path = ['%LOCALAPPDATA%\pip\cache', '%LOCALAPPDATA%\uv\cache']
+verdict = "again"
+many = "Python downloads"
+why = "Fetched again when needed"
+what = "Python packages that pip or uv downloaded before."
+gone = "Installing packages needs the internet and takes longer once."
+
+[[rule]]
+name = "Rust downloads"
+path = ['%USERPROFILE%\.cargo\registry']
+verdict = "again"
+why = "Rust fetches them again when needed"
+what = "Source code of the packages that your Rust projects use."
+gone = "The next build needs the internet."
+back = "cargo fetch"
+
+[[rule]]
+name = "Gradle downloads"
+path = ['%USERPROFILE%\.gradle\caches']
+verdict = "again"
+why = "Gradle fetches them again when needed"
+what = "Libraries that your Gradle projects use."
+gone = "The next build needs the internet and takes longer."
+back = "gradlew build"
+
+[[rule]]
+name = "NuGet downloads"
+path = ['%USERPROFILE%\.nuget\packages']
+verdict = "again"
+why = "NuGet fetches them again when needed"
+what = "Libraries that your .NET projects use."
+gone = "The next build needs the internet."
+back = "dotnet restore"
+
+[[rule]]
+name = "Playwright browsers"
+path = ['%LOCALAPPDATA%\ms-playwright']
+verdict = "again"
+why = "Playwright downloads them again"
+what = "Browsers that Playwright uses for tests."
+gone = "Tests do not run until you install the browsers again."
+back = "npx playwright install"
+
+# Caches of programs
+
+[[rule]]
+name = "Browser cache"
+path = ['%LOCALAPPDATA%\Google\Chrome\User Data\*\Cache', '%LOCALAPPDATA%\Google\Chrome\User Data\*\Code Cache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Cache', '%LOCALAPPDATA%\Microsoft\Edge\User Data\*\Code Cache', '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\*\Cache', '%LOCALAPPDATA%\Mozilla\Firefox\Profiles\*\cache2']
+verdict = "again"
+many = "Browser cache"
+why = "Websites load it again"
+what = "Copies of pictures and pages. Passwords, bookmarks and logins are not in here."
+gone = "Websites load slower once. Close the browser first."
+
+[[rule]]
+name = "Discord cache"
+path = ['%APPDATA%\discord\Cache', '%APPDATA%\discord\Code Cache', '%APPDATA%\discordcanary\Cache', '%APPDATA%\discordcanary\Code Cache']
+verdict = "again"
+many = "Discord cache"
+why = "Discord loads it again"
+what = "Copies of pictures and videos that you saw in Discord."
+gone = "Discord loads them again. Close Discord first."
+
+[[rule]]
+name = "JetBrains caches"
+path = ['%LOCALAPPDATA%\JetBrains\*\caches', '%LOCALAPPDATA%\JetBrains\*\index']
+verdict = "again"
+many = "JetBrains caches"
+why = "The editor makes them again"
+what = "What IntelliJ and its siblings know about your projects. Settings are not in here."
+gone = "The editor reads your projects again when it starts."
+
+# Only you can decide
+
+[[rule]]
+name = "Recycle Bin"
+path = ['%SYSTEMDRIVE%\$Recycle.Bin']
+verdict = "yours"
+why = "What you deleted before"
+what = "Files that you already deleted. They still take up space."
+gone = "You can no longer bring them back."
+back = "Empty it on your desktop"
+
+[[rule]]
+name = "Downloads"
+path = ['%USERPROFILE%\Downloads']
+verdict = "yours"
+why = "Some of it may only be here"
+what = "What your browser downloaded."
+gone = "Installers can be downloaded again. Other files may not be."
+
+[[rule]]
+name = "Videos"
+path = ['%USERPROFILE%\Videos']
+verdict = "yours"
+why = "Only you have these"
+what = "Your own videos and recordings."
+gone = "Nobody can bring them back. Move them to another drive instead."
+
+[[rule]]
+name = "Pictures"
+path = ['%USERPROFILE%\Pictures']
+verdict = "yours"
+why = "Only you have these"
+what = "Your own pictures."
+gone = "Nobody can bring them back. Move them to another drive instead."
+
+[[rule]]
+name = "Older Windows"
+path = ['%SYSTEMDRIVE%\Windows.old']
+verdict = "yours"
+why = "Needed to go back to it"
+what = "The Windows that was here before the last big update."
+gone = "You can no longer go back to that version."
+back = "Remove it in Settings, System, Storage"
+
+[[rule]]
+name = "Maven libraries"
+path = ['%USERPROFILE%\.m2\repository']
+verdict = "yours"
+why = "Most of it downloads again"
+what = "Libraries for Java projects. What you installed from your own computer is in here too."
+gone = "Maven downloads public libraries again, but not your own."
+
+[[rule]]
+name = "Hugging Face models"
+path = ['%USERPROFILE%\.cache\huggingface']
+verdict = "yours"
+why = "Big downloads"
+what = "AI models that programs downloaded."
+gone = "Programs download them again when they need them."
+
+[[rule]]
+name = "Docker data"
+path = ['%LOCALAPPDATA%\Docker\wsl']
+verdict = "yours"
+why = "Containers and their data"
+what = "Everything that Docker keeps, also the data of your containers."
+gone = "Your containers and their data are lost. Use docker system prune instead."
