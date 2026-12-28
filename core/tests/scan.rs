@@ -136,3 +136,38 @@ fn parts_of_programs_are_not_projects() {
     }
     assert_eq!(look(&root).can_go(), 0);
 }
+
+#[test]
+fn files_that_somebody_put_there_stay() {
+    let root = place("kept");
+    // Git keeps something in this one. The index holds whole paths, so a small part of one is enough here.
+    file(root.join("tracked/app/build.gradle"), 1);
+    file(root.join("tracked/app/build/libs/a"), 60 * MB);
+    create_dir_all(root.join("tracked/.git")).unwrap();
+    std::fs::write(root.join("tracked/.git/index"), b"DIRC\0\0app/build/libs/a\0").unwrap();
+    // The same, seen from a worktree, whose index is somewhere else.
+    file(root.join("tree/app/build.gradle"), 1);
+    file(root.join("tree/app/build/libs/a"), 60 * MB);
+    std::fs::write(root.join("tree/.git"), "gitdir: ../tracked/.git\n").unwrap();
+    // Gradle never makes a folder with this name.
+    file(root.join("sounds/build.gradle"), 1);
+    file(root.join("sounds/build/libs/a"), 60 * MB);
+    file(root.join("sounds/build/sounds/boom.ogg"), 1);
+    // Nothing of that kind in this one.
+    file(root.join("plain/build.gradle"), 1);
+    file(root.join("plain/build/libs/a"), 60 * MB);
+    let report = look(&root);
+    assert_eq!(report.findings.iter().filter(|f| f.can_go()).flat_map(|f| f.paths.clone()).collect::<Vec<_>>(), [root.join("plain").join("build")]);
+}
+
+#[test]
+fn many_folders_take_few_words() {
+    let root = place("many");
+    for name in ["ant", "bee", "cat"] {
+        file(root.join(name).join("build.gradle"), 1);
+        file(root.join(name).join("build/libs/a"), 60 * MB);
+    }
+    let report = look(&root);
+    let words = text(&report.findings.iter().collect::<Vec<_>>());
+    assert!(words.contains(&format!("{}\\*\\build with * as: ant | bee | cat", root.display())), "{words}");
+}

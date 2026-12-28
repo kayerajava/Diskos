@@ -6,6 +6,7 @@
 #     beside  one of these is next to it
 #     inside  one of these is in it
 #     above   one of these is in a folder further up
+#     only    nothing else is directly in it, for names that people use too
 #
 # verdict   "again": a program makes or fetches it again by itself, nothing of yours is in it.
 #           "yours": Diskos explains it, but only you can decide.
@@ -82,6 +83,11 @@ back = "mvn package"
 name = "{parent}, build files"
 folder = "build"
 beside = ["build.gradle", "build.gradle.kts"]
+only = [
+    "classes", "libs", "tmp", "reports", "resources", "generated", "test-results", "distributions", "scripts", "scriptsShadow", "kotlin", "docs", "publications", "jacoco",
+    "intermediates", "outputs", "loom-cache", "devlibs", "processIncludeJars", "datagen", "moddev", "paperweight", "lombok", "generated-sources", "kotlin-dsl",
+    "pluginUnderTestMetadata", "pluginDescriptors", "configuration-cache", "kspCaches", "spotless", ".transforms", ".npmkeep",
+]
 verdict = "again"
 many = "Gradle build files in {n} projects"
 why = "Gradle builds them again"

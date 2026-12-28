@@ -1,5 +1,8 @@
 //! A report in words and in JSON, for an agent or a script.
 
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
 use serde_json::{Value, json};
 
 use crate::rules::Verdict;
@@ -19,8 +22,34 @@ pub fn text(findings: &[&Finding]) -> String {
         match (k.older, f.paths.first().and_then(|p| p.parent())) {
             // Temporary folders come in hundreds.
             (Some(days), Some(dir)) => out += &format!("  In {}: only folders in which nothing changed for {days} days ({} now)\n", dir.display(), f.paths.len()),
-            _ => f.paths.iter().for_each(|p| out += &format!("  {}\n", p.display())),
+            _ => out += &places(&f.paths),
         }
+    }
+    out
+}
+
+/// One line for each path. Paths that differ only in the folder above the last share one.
+fn places(paths: &[PathBuf]) -> String {
+    let mut groups: Vec<((&Path, &OsStr), Vec<&OsStr>)> = Vec::new();
+    let mut out = String::new();
+    for path in paths {
+        let parent = path.parent();
+        let (Some(top), Some(middle), Some(last)) = (parent.and_then(Path::parent), parent.and_then(Path::file_name), path.file_name()) else {
+            out += &format!("  {}\n", path.display());
+            continue;
+        };
+        match groups.iter_mut().find(|g| g.0 == (top, last)) {
+            Some(group) => group.1.push(middle),
+            None => groups.push(((top, last), vec![middle])),
+        }
+    }
+    for ((top, last), names) in groups {
+        let place = |name: &OsStr| top.join(name).join(last).display().to_string();
+        // No name on Windows has a star or a line in it.
+        out += &match names[..] {
+            [one] => format!("  {}\n", place(one)),
+            _ => format!("  {} with * as: {}\n", place("*".as_ref()), names.iter().map(|n| n.to_string_lossy()).collect::<Vec<_>>().join(" | ")),
+        };
     }
     out
 }

@@ -36,6 +36,9 @@ pub(crate) struct Rule {
     pub inside: Vec<String>,
     #[serde(default)]
     pub above: Vec<String>,
+    /// All that the maker of the folder puts directly into it. With anything else it is not only theirs.
+    #[serde(default)]
+    pub only: Vec<String>,
     pub older: Option<u64>,
 }
 
@@ -145,9 +148,30 @@ impl Default for Catalog {
     }
 }
 
-/// Every kind of proof that the rule asks for has to be there.
+/// Whether Git keeps something in the folder. It reads the list that Git has of all its files.
+// ponytail: looks for the path anywhere in the list, so it may say yes too often, never too rarely in the usual formats (2 and 3).
+fn in_git(path: &Path) -> bool {
+    let Some(top) = path.ancestors().skip(1).find(|dir| dir.join(".git").exists()) else { return false };
+    let git = top.join(".git");
+    // In a worktree this is a file that says where the folder is.
+    let folder = match std::fs::read_to_string(&git) {
+        Ok(text) => top.join(text.trim().trim_start_matches("gitdir:").trim()),
+        Err(_) => git,
+    };
+    let (Ok(list), Ok(inside)) = (std::fs::read(folder.join("index")), path.strip_prefix(top)) else { return false };
+    let part = format!("{}/", inside.to_string_lossy().replace('\\', "/")).to_ascii_lowercase();
+    list.to_ascii_lowercase().windows(part.len()).any(|w| w == part.as_bytes())
+}
+
+/// Every kind of proof that the rule asks for has to be there, and nothing that speaks against it.
 fn prove(rule: &Rule, path: &Path) -> Option<String> {
     let parent = path.parent()?;
+    if !rule.only.is_empty() {
+        let mut names = std::fs::read_dir(path).ok()?.flatten().map(|e| e.file_name());
+        if names.any(|name| !rule.only.iter().any(|o| name.eq_ignore_ascii_case(o))) {
+            return None;
+        }
+    }
     let mut proof = Vec::new();
     if !rule.beside.is_empty() {
         proof.push(format!("{} is next to it.", rule.beside.iter().find(|f| parent.join(f).exists())?));
@@ -159,7 +183,7 @@ fn prove(rule: &Rule, path: &Path) -> Option<String> {
         let (file, dir) = parent.ancestors().find_map(|dir| Some((rule.above.iter().find(|f| dir.join(f).is_file())?, dir)))?;
         proof.push(if dir == parent { format!("{file} is next to it.") } else { format!("{file} is in {}.", dir.display()) });
     }
-    (!proof.is_empty()).then(|| proof.join(" "))
+    (!proof.is_empty() && !in_git(path)).then(|| proof.join(" "))
 }
 
 /// A game, if Steam itself says that it is one.
